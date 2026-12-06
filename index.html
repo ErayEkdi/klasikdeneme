@@ -87,7 +87,7 @@
     .queue-item:hover { border-color: var(--border); }
     .queue-item-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    /* ORTA SÜTUN: AKTİF ŞARKI, VİDEO, DİKEY SES ÇUBUĞU, KONTROLLER */
+    /* ORTA SÜTUN: AKTİF ŞARKI, VİDEO/KAPAK, DİKEY SES ÇUBUĞU, KONTROLLER */
     .now-playing-bar {
       background: var(--bg-card);
       padding: 10px 14px;
@@ -110,6 +110,7 @@
     }
 
     .video-box {
+      position: relative;
       flex: 1;
       background: #000;
       border-radius: 12px;
@@ -119,7 +120,26 @@
       justify-content: center;
       border: 1px solid var(--border);
     }
-    .video-box iframe { width: 100%; height: 100%; }
+    .video-box iframe { width: 100%; height: 100%; position: relative; z-index: 1; }
+
+    /* Albüm Kapağı Katmanı */
+    .cover-art-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, #1f1f27 0%, #09090b 100%);
+    }
+    .cover-art-overlay img {
+      max-width: 82%;
+      max-height: 82%;
+      border-radius: 14px;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.85);
+      object-fit: cover;
+      border: 2px solid var(--border);
+    }
 
     /* Dikey Ses Çubuğu */
     .volume-column {
@@ -274,13 +294,17 @@
     </div>
   </div>
 
-  <!-- 2. ORTA SÜTUN: AKTİF ŞARKI, VİDEO, DİKEY SES, KONTROLLER -->
+  <!-- 2. ORTA SÜTUN: AKTİF ŞARKI, VİDEO/KAPAK, DİKEY SES, KONTROLLER -->
   <div class="panel">
     <div class="now-playing-bar" id="aktifSarkiAdi">Aktif Çalan Şarkı Yükleniyor...</div>
 
     <div class="stage-row">
       <div class="video-box">
         <div id="player"></div>
+        <!-- Şarkı Kapak Fotoğrafı Katmanı -->
+        <div class="cover-art-overlay" id="kapakKatmani">
+          <img id="sarkiKapakImg" src="https://i.ytimg.com/vi/kJQP7kiw5Fk/hqdefault.jpg" alt="Şarkı Kapağı">
+        </div>
       </div>
 
       <!-- Dikey Ses Çubuğu -->
@@ -304,7 +328,7 @@
 
     <!-- Kontrol Butonları -->
     <div class="player-controls">
-      <button class="sec" id="karisikBtn" onclick="karisikDegistir()">🔀 Karışık: Kapalı</button>
+      <button class="sec" id="gorunumBtn" onclick="gorunumDegistir()">🎬 Görünüm: Video</button>
       <button class="sec" onclick="oncekiSarki()">⏮ Geri</button>
       <button class="play-main" id="playPauseBtn" onclick="oynatDurdur()">⏸ Durdur</button>
       <button class="sec" onclick="siradakiSarki()">⏭ İleri</button>
@@ -399,8 +423,35 @@
   let helperPlayer;
   let aktifVideoId = 'kJQP7kiw5Fk';
   let uzaktanGuncelleme = false;
-  let karisikMod = false;
+  let kapakModu = false;
   let gecmisSarkilar = [];
+
+  // Kapak Fotoğrafını Güncelleme
+  function kapakResmiGuncelle(videoId) {
+    const img = document.getElementById('sarkiKapakImg');
+    img.src = `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+    img.onerror = function() {
+      this.onerror = null;
+      this.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+    };
+  }
+
+  // Video / Fotoğraf Görünümü Geçişi
+  function gorunumDegistir() {
+    kapakModu = !kapakModu;
+    const btn = document.getElementById('gorunumBtn');
+    const kapakKatmani = document.getElementById('kapakKatmani');
+
+    if (kapakModu) {
+      btn.innerText = "🖼️ Görünüm: Fotoğraf";
+      btn.classList.add('active-btn');
+      kapakKatmani.style.display = "flex";
+    } else {
+      btn.innerText = "🎬 Görünüm: Video";
+      btn.classList.remove('active-btn');
+      kapakKatmani.style.display = "none";
+    }
+  }
 
   // YouTube IFrame API Yükleme
   var tag = document.createElement('script');
@@ -408,6 +459,7 @@
   document.head.appendChild(tag);
 
   function onYouTubeIframeAPIReady() {
+    kapakResmiGuncelle(aktifVideoId);
     player = new YT.Player('player', {
       videoId: aktifVideoId,
       playerVars: { 'playsinline': 1, 'rel': 0, 'controls': 0 },
@@ -421,7 +473,6 @@
       }
     });
 
-    // Playlist şarkılarını ayıklamak için sessiz yardımcı oynatıcı
     helperPlayer = new YT.Player('playlist-helper', {
       height: '1',
       width: '1',
@@ -453,6 +504,7 @@
       if (data.videoId && data.videoId !== aktifVideoId) {
         gecmisSarkilar.push(aktifVideoId);
         aktifVideoId = data.videoId;
+        kapakResmiGuncelle(aktifVideoId);
         player.loadVideoById(aktifVideoId, data.zaman || 0);
       }
 
@@ -532,13 +584,6 @@
     document.getElementById('sesYuzde').innerText = deger + "%";
   }
 
-  function karisikDegistir() {
-    karisikMod = !karisikMod;
-    const btn = document.getElementById('karisikBtn');
-    btn.innerText = karisikMod ? "🔀 Karışık: Açık" : "🔀 Karışık: Kapalı";
-    btn.classList.toggle('active-btn', karisikMod);
-  }
-
   function oncekiSarki() {
     if (gecmisSarkilar.length === 0) {
       sarkiyiSar(0);
@@ -560,11 +605,7 @@
       const kuyruk = Object.values(data.kuyruk);
       if (kuyruk.length === 0) return;
 
-      let secilenIndex = 0;
-      if (karisikMod) {
-        secilenIndex = Math.floor(Math.random() * kuyruk.length);
-      }
-      const sonraki = kuyruk.splice(secilenIndex, 1)[0];
+      const sonraki = kuyruk.shift();
 
       odaRef.update({
         videoId: sonraki.id,
@@ -587,7 +628,6 @@
     });
   }
 
-  // Linkten Video ID veya Playlist ID Ayıklama
   function linkAnalizEt(girdi) {
     let listId = null;
     let videoId = null;
@@ -615,7 +655,6 @@
     return "Parça (" + videoId + ")";
   }
 
-  // Tek Şarkı VEYA Playlist Ekleme
   async function sirayaEkle() {
     const input = document.getElementById('ytLinkInput');
     const ekleBtn = document.getElementById('ekleBtn');
@@ -624,7 +663,6 @@
 
     const { videoId, listId } = linkAnalizEt(girdi);
 
-    // 1. DURUM: LİNKTE PLAYLIST VARSA (list=...)
     if (listId && helperPlayer && helperPlayer.cuePlaylist) {
       input.value = "";
       ekleBtn.innerText = "Playlist Yükleniyor...";
@@ -632,7 +670,6 @@
 
       helperPlayer.cuePlaylist({ list: listId, listType: 'playlist' });
 
-      // YouTube API'nin listeyi çekmesini bekle
       let deneme = 0;
       const kontrol = setInterval(async () => {
         deneme++;
@@ -640,10 +677,9 @@
 
         if (playlistIds && playlistIds.length > 0) {
           clearInterval(kontrol);
-          const eklenecekler = playlistIds.slice(0, 50); // İlk 50 şarkıyı al
+          const eklenecekler = playlistIds.slice(0, 50);
           document.getElementById('durumBilgisi').innerText = `${eklenecekler.length} şarkılık playlist ekleniyor...`;
 
-          // Tüm şarkı başlıklarını paralel çek
           const yeniParcalar = await Promise.all(
             eklenecekler.map(async (id) => ({
               id: id,
@@ -665,14 +701,13 @@
           clearInterval(kontrol);
           ekleBtn.innerText = "+ Şarkı / Playlist Ekle";
           ekleBtn.disabled = false;
-          alert("Playlist yüklenemedi. Listenin 'Herkese Açık' veya 'Liste Dışı' olduğundan emin olun (Özel listeler ve YouTube Mix listeleri API'ye kapalıdır).");
+          alert("Playlist yüklenemedi. Listenin 'Herkese Açık' veya 'Liste Dışı' olduğundan emin olun.");
         }
       }, 400);
 
       return;
     }
 
-    // 2. DURUM: TEKİL ŞARKI LİNKİ İSE
     if (!videoId || videoId.length !== 11) {
       alert("Geçerli bir YouTube / YouTube Music şarkı veya playlist linki girin.");
       return;
