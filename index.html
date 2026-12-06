@@ -1,57 +1,50 @@
-<html>
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Müzik Çalar Test</title>
+</head>
+<body style="font-family: sans-serif; padding: 20px;">
 
-	<head>
+  <h3>Özel Müzik Çalar</h3>
+  <button onclick="oynat()">Çal</button>
+  <button onclick="durdur()">Durdur</button>
+  <button onclick="sarkiDegistir('5qap5aO4i9A')">Lo-Fi Radyo Aç</button>
+  
+  <p id="durum">Oynatıcı yükleniyor...</p>
 
-		<title>sahibinden.com - harika !</title>
+  <!-- Oynatıcı -->
+  <div id="player"></div>
 
-	</head>
-	<body bgcolor='yellow'> <br>
-	<a href="https://www.sahibinden.com" ><img src="C:\Users\ozcel\OneDrive\Pictures\Screenshots\sahibinden.png" title="Ana sayfaya döner"> </a>
+  <script>
+    var tag = document.createElement('script');
+    tag.src = "https://www.youtube.com/iframe_api";
+    var firstScriptTag = document.getElementsByTagName('script')[0];
+    firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
 
-	 <form>
-		<button type="submit" formaction="https://www.sahibinden.com"> Yan sitemizi ziyaret edin</button>
-	 </form>
-	<br>
-	<form>
-		<input type="text" placeholder="kullanıcı adı">
-		<input type="password" placeholder="şifre">
-	</form>
+    var player;
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player('player', {
+        height: '180',
+        width: '320',
+        videoId: 'jfKfPfyJRdk',
+        playerVars: {
+          'origin': window.location.origin
+        },
+        events: {
+          'onReady': function() {
+            document.getElementById('durum').innerText = "Hazır! Çal butonuna bas.";
+          },
+          'onError': function(e) {
+            document.getElementById('durum').innerText = "Hata Kodu: " + e.data;
+          }
+        }
+      });
+    }
 
-	<button type="button">Ödeme sayfası</button>
-	<a href="https://www.google.com" target="_blank" class="buton-link">Google'a Git</a> <br>
-		<form>
-  			<button type="submit" formaction="https://www.google.com">
-   			Google'a Git
-  			</button>
-		</form>
-
-		<h1>Araba</h1>
-		m4 iborom cabrio<br>
-		<br>
-		<p>%150 hoşgeldin bonusu kredi fırsatı%150 hoşgeldin bonusu kredi fırsatı%150 hoşgeldin bonusu kredi fırsatı%150 hoşgeldin bonusu kredi fırsatı%150 hoşgeldin bonusu kredi fırsatı%150 hoşgeldin bonusu kredi fırsatı%150 hoşgeldin bonusu kredi fırsatı%150 hoşgeldin bonusu kredi fırsatı%150 hoşgeldin bonusu kredi fırsatı%150 hoşgeldin bonusu kredi fırsatı%150 hoşgeldin bonusu kredi fırsatı</p>
-		pasat headline<br>
-
-		<hr>
-
-
-		<h5>motor</h5>
-		s1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rrs1000rr <br>
-		r25<br>
-
-		<hr>
-
-		<h3>UÇAK</h3>
-		boing<br>
-		f35<br>
-
-		<hr>
-		<br>
-		<hr width='100' align='left'>
-		<br>
-		<hr width='250'><br><br><br>
-		<hr width=300> 
-		<br>
-		
-	</body>
-
-<html>
+    function oynat() { player.playVideo(); }
+    function durdur() { player.pauseVideo(); }
+    function sarkiDegistir(id) { player.loadVideoById(id); }
+  </script>
+</body>
+</html>
