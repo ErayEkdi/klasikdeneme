@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Müzik Çalar Test</title>
+</head>
+<body style="font-family: sans-serif; padding: 20px;">
+
+  <h3>Özel Müzik Çalar</h3>
+  <button onclick="oynat()">Çal</button>
+  <button onclick="durdur()">Durdur</button>
+  <button onclick="sarkiDegistir('5qap5aO4i9A')">Lo-Fi Radyo Aç</button>
+  
+  <p id="durum">Oynatıcı yükleniyor...</p>
+
+  <!-- Oynatıcı -->
+  <div id="player"></div>
+
+  <script>
+    var tag = document.createElement('script');
+    tag.src = "https://www.youtube.com/iframe_api";
+    var firstScriptTag = document.getElementsByTagName('script')[0];
+    firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+    var player;
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player('player', {
+        height: '180',
+        width: '320',
+        videoId: 'jfKfPfyJRdk',
+        playerVars: {
+          'origin': window.location.origin
+        },
+        events: {
+          'onReady': function() {
+            document.getElementById('durum').innerText = "Hazır! Çal butonuna bas.";
+          },
+          'onError': function(e) {
+            document.getElementById('durum').innerText = "Hata Kodu: " + e.data;
+          }
+        }
+      });
+    }
+
+    function oynat() { player.playVideo(); }
+    function durdur() { player.pauseVideo(); }
+    function sarkiDegistir(id) { player.loadVideoById(id); }
+  </script>
+</body>
+</html>
