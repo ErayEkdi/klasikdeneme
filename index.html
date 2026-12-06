@@ -25,7 +25,7 @@
     /* 3 Sütunlu Ana Yerleşim */
     .app-grid {
       display: grid;
-      grid-template-columns: 280px 1fr 340px;
+      grid-template-columns: 290px 1fr 340px;
       gap: 14px;
       padding: 14px;
       height: calc(100vh - 32px);
@@ -69,7 +69,8 @@
     input[type="text"]:focus { border-color: var(--accent); }
 
     /* SOL SÜTUN: PLAYLIST & KUYRUK */
-    .panel-title { font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+    .panel-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .panel-title { font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
     .add-song-box { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
     .queue-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
     .queue-item {
@@ -79,7 +80,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       font-size: 12px;
       border: 1px solid transparent;
     }
@@ -246,7 +247,6 @@
       color: #d1d5db;
     }
 
-    /* Mobil Uyum */
     @media (max-width: 960px) {
       body { height: auto; overflow: auto; }
       .app-grid { grid-template-columns: 1fr; height: auto; }
@@ -261,10 +261,13 @@
 
   <!-- 1. SOL SÜTUN: PLAYLIST / SIRADAKİ ŞARKILAR -->
   <div class="panel">
-    <div class="panel-title">🎵 Playlist / Sıradaki Şarkı</div>
+    <div class="panel-header-row">
+      <div class="panel-title">🎵 Playlist / Sıra (<span id="siraSayisi">0</span>)</div>
+      <button class="sec" style="padding:3px 8px; font-size:11px;" onclick="kuyruguTemizle()">Temizle</button>
+    </div>
     <div class="add-song-box">
-      <input type="text" id="ytLinkInput" placeholder="YouTube / YT Music linki...">
-      <button onclick="sirayaEkle()">+ Sıraya Ekle</button>
+      <input type="text" id="ytLinkInput" placeholder="Şarkı veya Playlist linki yapıştır...">
+      <button id="ekleBtn" onclick="sirayaEkle()">+ Şarkı / Playlist Ekle</button>
     </div>
     <div class="queue-list" id="kuyrukListesi">
       <div style="color:#666; font-size:12px; text-align:center; margin-top:20px;">Kuyruk şu an boş.</div>
@@ -355,12 +358,15 @@
   <div class="signature">by görkem & by mustafa</div>
 </div>
 
+<!-- Playlist Parse Etmek İçin Gizli Yardımcı Oynatıcı -->
+<div id="playlist-helper" style="width:1px; height:1px; opacity:0; pointer-events:none; position:fixed; bottom:0; right:0;"></div>
+
 <script>
   // =========================================================================
   // BURAYA KENDİ FIREBASE REALTIME DATABASE LİNKİNİ YAPIŞTIR!
   // =========================================================================
   const firebaseConfig = {
-    databaseURL: "https://listen-to-me-bc5e2-default-rtdb.firebaseio.com"
+    databaseURL: "https://SENIN-PROJEN-default-rtdb.firebaseio.com"
   };
 
   firebase.initializeApp(firebaseConfig);
@@ -390,6 +396,7 @@
 
   const odaRef = db.ref('odalar/' + odaId);
   let player;
+  let helperPlayer;
   let aktifVideoId = 'kJQP7kiw5Fk';
   let uzaktanGuncelleme = false;
   let karisikMod = false;
@@ -412,6 +419,13 @@
         },
         'onStateChange': onPlayerStateChange
       }
+    });
+
+    // Playlist şarkılarını ayıklamak için sessiz yardımcı oynatıcı
+    helperPlayer = new YT.Player('playlist-helper', {
+      height: '1',
+      width: '1',
+      playerVars: { 'controls': 0 }
     });
   }
 
@@ -436,28 +450,24 @@
 
       uzaktanGuncelleme = true;
 
-      // Şarkı değiştiyse yükle
       if (data.videoId && data.videoId !== aktifVideoId) {
         gecmisSarkilar.push(aktifVideoId);
         aktifVideoId = data.videoId;
         player.loadVideoById(aktifVideoId, data.zaman || 0);
       }
 
-      // Aktif şarkı adını güncelle
       setTimeout(() => {
         if (player && player.getVideoData && player.getVideoData().title) {
           document.getElementById('aktifSarkiAdi').innerText = "🎶 " + player.getVideoData().title;
         }
       }, 1000);
 
-      // Süre senkronizasyonu (2.5 sn tolerans)
       const gecenSure = data.durum === 'playing' ? (Date.now() - data.guncellemeZamani) / 1000 : 0;
       const hedefZaman = (data.zaman || 0) + gecenSure;
       if (player && player.getCurrentTime && Math.abs(player.getCurrentTime() - hedefZaman) > 2.5) {
         player.seekTo(hedefZaman, true);
       }
 
-      // Play / Pause Durumu
       const btn = document.getElementById('playPauseBtn');
       if (data.durum === 'playing') {
         if (player.getPlayerState() !== 1) player.playVideo();
@@ -467,7 +477,6 @@
         btn.innerText = "▶ Oynat";
       }
 
-      // Kuyruğu ve Chat'i Çiz
       kuyruguCiz(data.kuyruk || {});
       chatiCiz(data.chat || {});
 
@@ -477,10 +486,9 @@
 
   function onPlayerStateChange(event) {
     if (uzaktanGuncelleme) return;
-    if (event.data === 0) siradakiSarki(); // Şarkı bitince otomatik sonrakine geç
+    if (event.data === 0) siradakiSarki();
   }
 
-  // Oynat / Durdur
   function oynatDurdur() {
     if (!player) return;
     const suAnCaliyor = player.getPlayerState() === 1;
@@ -491,7 +499,6 @@
     });
   }
 
-  // İlerleme Çubuğu ve Süre Formatı
   function sureFormatla(sn) {
     if (!sn || isNaN(sn)) return "0:00";
     const dk = Math.floor(sn / 60);
@@ -520,13 +527,11 @@
     });
   }
 
-  // Dikey Ses Kontrolü (Yerel)
   function sesAyarla(deger) {
     if (player && player.setVolume) player.setVolume(deger);
     document.getElementById('sesYuzde').innerText = deger + "%";
   }
 
-  // Karışık Çal, İleri, Geri, Eşitle
   function karisikDegistir() {
     karisikMod = !karisikMod;
     const btn = document.getElementById('karisikBtn');
@@ -582,28 +587,101 @@
     });
   }
 
-  // Linkten ID Ayıklama ve Şarkı Başlığı Çekme (noembed)
-  function linktenIdAl(girdi) {
-    if (girdi.includes('v=')) return girdi.split('v=')[1].split('&')[0];
-    if (girdi.includes('youtu.be/')) return girdi.split('youtu.be/')[1].split('?')[0];
-    return girdi;
+  // Linkten Video ID veya Playlist ID Ayıklama
+  function linkAnalizEt(girdi) {
+    let listId = null;
+    let videoId = null;
+
+    if (girdi.includes('list=')) {
+      listId = girdi.split('list=')[1].split('&')[0];
+    }
+    if (girdi.includes('v=')) {
+      videoId = girdi.split('v=')[1].split('&')[0];
+    } else if (girdi.includes('youtu.be/')) {
+      videoId = girdi.split('youtu.be/')[1].split('?')[0];
+    } else if (girdi.length === 11 && !girdi.includes('/')) {
+      videoId = girdi;
+    }
+
+    return { videoId, listId };
   }
 
+  async function baslikGetir(videoId) {
+    try {
+      const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`);
+      const json = await res.json();
+      if (json.title) return json.title;
+    } catch (e) {}
+    return "Parça (" + videoId + ")";
+  }
+
+  // Tek Şarkı VEYA Playlist Ekleme
   async function sirayaEkle() {
     const input = document.getElementById('ytLinkInput');
-    const videoId = linktenIdAl(input.value.trim());
-    if (videoId.length !== 11) {
-      alert("Lütfen geçerli bir YouTube veya YouTube Music linki girin.");
+    const ekleBtn = document.getElementById('ekleBtn');
+    const girdi = input.value.trim();
+    if (!girdi) return;
+
+    const { videoId, listId } = linkAnalizEt(girdi);
+
+    // 1. DURUM: LİNKTE PLAYLIST VARSA (list=...)
+    if (listId && helperPlayer && helperPlayer.cuePlaylist) {
+      input.value = "";
+      ekleBtn.innerText = "Playlist Yükleniyor...";
+      ekleBtn.disabled = true;
+
+      helperPlayer.cuePlaylist({ list: listId, listType: 'playlist' });
+
+      // YouTube API'nin listeyi çekmesini bekle
+      let deneme = 0;
+      const kontrol = setInterval(async () => {
+        deneme++;
+        const playlistIds = helperPlayer.getPlaylist();
+
+        if (playlistIds && playlistIds.length > 0) {
+          clearInterval(kontrol);
+          const eklenecekler = playlistIds.slice(0, 50); // İlk 50 şarkıyı al
+          document.getElementById('durumBilgisi').innerText = `${eklenecekler.length} şarkılık playlist ekleniyor...`;
+
+          // Tüm şarkı başlıklarını paralel çek
+          const yeniParcalar = await Promise.all(
+            eklenecekler.map(async (id) => ({
+              id: id,
+              baslik: await baslikGetir(id),
+              ekleyen: kullaniciAdi
+            }))
+          );
+
+          odaRef.once('value', (snap) => {
+            const data = snap.val() || {};
+            const mevcutKuyruk = data.kuyruk ? Object.values(data.kuyruk) : [];
+            odaRef.update({ kuyruk: [...mevcutKuyruk, ...yeniParcalar] });
+          });
+
+          ekleBtn.innerText = "+ Şarkı / Playlist Ekle";
+          ekleBtn.disabled = false;
+          document.getElementById('durumBilgisi').innerText = `Playlistten ${yeniParcalar.length} şarkı sıraya eklendi!`;
+        } else if (deneme > 15) {
+          clearInterval(kontrol);
+          ekleBtn.innerText = "+ Şarkı / Playlist Ekle";
+          ekleBtn.disabled = false;
+          alert("Playlist yüklenemedi. Listenin 'Herkese Açık' veya 'Liste Dışı' olduğundan emin olun (Özel listeler ve YouTube Mix listeleri API'ye kapalıdır).");
+        }
+      }, 400);
+
+      return;
+    }
+
+    // 2. DURUM: TEKİL ŞARKI LİNKİ İSE
+    if (!videoId || videoId.length !== 11) {
+      alert("Geçerli bir YouTube / YouTube Music şarkı veya playlist linki girin.");
       return;
     }
 
     input.value = "";
-    let sarkiBasligi = "Parça (" + videoId + ")";
-    try {
-      const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`);
-      const json = await res.json();
-      if (json.title) sarkiBasligi = json.title;
-    } catch (e) {}
+    ekleBtn.innerText = "Ekleniyor...";
+    const sarkiBasligi = await baslikGetir(videoId);
+    ekleBtn.innerText = "+ Şarkı / Playlist Ekle";
 
     odaRef.once('value', (snap) => {
       const data = snap.val() || {};
@@ -616,6 +694,8 @@
   function kuyruguCiz(kuyrukObj) {
     const liste = document.getElementById('kuyrukListesi');
     const dizi = Object.values(kuyrukObj);
+    document.getElementById('siraSayisi').innerText = dizi.length;
+
     if (dizi.length === 0) {
       liste.innerHTML = '<div style="color:#666; font-size:12px; text-align:center; margin-top:20px;">Kuyruk şu an boş.</div>';
       return;
@@ -645,7 +725,12 @@
     });
   }
 
-  // Oda Katıl / Oluştur / Davet
+  function kuyruguTemizle() {
+    if (confirm("Ortak şarkı sırasını temizlemek istediğinize emin misiniz?")) {
+      odaRef.update({ kuyruk: [] });
+    }
+  }
+
   function odayaKatilSor() {
     const kod = prompt("Katılmak istediğiniz 4 haneli Oda Kodunu girin:");
     if (kod && kod.trim()) {
@@ -660,11 +745,10 @@
 
   function davetGonder() {
     navigator.clipboard.writeText(window.location.href);
-    document.getElementById('durumBilgisi').innerText = "Davet linki panoya kopyalandı! Arkadaşına gönder.";
+    document.getElementById('durumBilgisi').innerText = "Davet linki panoya kopyalandı!";
     alert("Davet linki kopyalandı:\n" + window.location.href);
   }
 
-  // Canlı Chat ve Emoji Fonksiyonları
   function emojiAcKapat() {
     const bar = document.getElementById('emojiBar');
     bar.style.display = bar.style.display === 'flex' ? 'none' : 'flex';
