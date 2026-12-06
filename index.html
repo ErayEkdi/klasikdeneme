@@ -3,74 +3,362 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Müzik Jam Odası</title>
+  <title>Jam Music Room | Görkem & Mustafa</title>
   <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
-    body { background: #0f0f0f; color: #fff; margin: 0; padding: 20px; display: flex; justify-content: center; }
-    .container { background: #181818; width: 100%; max-width: 440px; padding: 20px; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
-    h2 { margin-top: 0; color: #1db954; text-align: center; }
-    .room-bar { background: #222; padding: 10px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; font-size: 14px; }
-    button { background: #1db954; color: #000; border: none; padding: 9px 15px; border-radius: 20px; font-weight: bold; cursor: pointer; transition: 0.2s; }
-    button:hover { background: #1ed760; }
-    button.sec { background: #333; color: #fff; }
-    button.sec:hover { background: #444; }
-    #player-wrapper { display: flex; justify-content: center; margin: 15px 0; border-radius: 12px; overflow: hidden; background: #000; }
-    .controls { display: flex; justify-content: center; gap: 10px; margin-bottom: 15px; }
-    .input-group { display: flex; gap: 8px; margin-bottom: 15px; }
-    input[type="text"] { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #333; background: #222; color: #fff; }
-    .queue-box { background: #121212; padding: 12px; border-radius: 10px; max-height: 200px; overflow-y: auto; }
-    .queue-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #222; font-size: 13px; }
-    .queue-item:last-child { border-bottom: none; }
-    #log { font-size: 12px; color: #888; text-align: center; margin-top: 10px; }
+    :root {
+      --bg-main: #0d0d0f;
+      --bg-panel: #16161a;
+      --bg-card: #202026;
+      --accent: #1db954;
+      --accent-hover: #1ed760;
+      --text-main: #ffffff;
+      --text-muted: #9ca3af;
+      --border: #2b2b33;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg-main); color: var(--text-main); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+    /* 3 Sütunlu Ana Yerleşim */
+    .app-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr 340px;
+      gap: 14px;
+      padding: 14px;
+      height: calc(100vh - 32px);
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    button {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    button:hover { background: var(--accent-hover); transform: translateY(-1px); }
+    button.sec { background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border); }
+    button.sec:hover { background: #2c2c35; }
+    button.active-btn { background: var(--accent); color: #000; }
+
+    input[type="text"] {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+
+    /* SOL SÜTUN: PLAYLIST & KUYRUK */
+    .panel-title { font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+    .add-song-box { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .queue-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+    .queue-item {
+      background: var(--bg-card);
+      padding: 8px 10px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      border: 1px solid transparent;
+    }
+    .queue-item:hover { border-color: var(--border); }
+    .queue-item-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* ORTA SÜTUN: AKTİF ŞARKI, VİDEO, DİKEY SES ÇUBUĞU, KONTROLLER */
+    .now-playing-bar {
+      background: var(--bg-card);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-left: 4px solid var(--accent);
+    }
+
+    .stage-row {
+      display: flex;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+      margin-bottom: 12px;
+    }
+
+    .video-box {
+      flex: 1;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+    }
+    .video-box iframe { width: 100%; height: 100%; }
+
+    /* Dikey Ses Çubuğu */
+    .volume-column {
+      width: 46px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+    }
+    .volume-slider-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+    input[type="range"].vertical-vol {
+      -webkit-appearance: none;
+      width: 150px;
+      height: 6px;
+      background: #333;
+      border-radius: 5px;
+      transform: rotate(-90deg);
+      cursor: pointer;
+    }
+    input[type="range"].vertical-vol::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* İlerleme Çubuğu */
+    .progress-section { margin-bottom: 12px; }
+    .time-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+    input[type="range"].seek-bar {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      background: var(--bg-card);
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    input[type="range"].seek-bar::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* Alt Kontrol Butonları */
+    .player-controls {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .player-controls button { padding: 10px 14px; font-size: 13px; }
+    .play-main { padding: 12px 22px !important; font-size: 15px !important; border-radius: 24px !important; }
+
+    /* SAĞ SÜTUN: ODA YÖNETİMİ & CANLI CHAT */
+    .room-controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .room-code-display {
+      background: var(--bg-card);
+      border: 1px dashed var(--accent);
+      padding: 7px 10px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+
+    .chat-box {
+      flex: 1;
+      background: #111114;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .chat-msg { background: var(--bg-card); padding: 7px 10px; border-radius: 8px; font-size: 13px; line-height: 1.35; word-break: break-word; }
+    .chat-msg strong { color: var(--accent); font-size: 12px; display: block; margin-bottom: 2px; }
+
+    .emoji-bar { display: none; gap: 6px; padding: 6px; background: var(--bg-card); border-radius: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+    .emoji-bar span { cursor: pointer; font-size: 18px; padding: 2px 4px; border-radius: 4px; }
+    .emoji-bar span:hover { background: #333; }
+
+    .chat-input-row { display: flex; gap: 6px; }
+    .chat-input-row input { flex: 1; min-width: 0; }
+
+    /* ALT İMZA BAR */
+    .footer-bar {
+      height: 32px;
+      padding: 0 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .signature {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-weight: 600;
+      color: #d1d5db;
+    }
+
+    /* Mobil Uyum */
+    @media (max-width: 960px) {
+      body { height: auto; overflow: auto; }
+      .app-grid { grid-template-columns: 1fr; height: auto; }
+      .video-box { height: 240px; }
+      .queue-list, .chat-box { max-height: 250px; }
+    }
   </style>
 </head>
 <body>
 
-<div class="container">
-  <h2>🎧 Jam Odası</h2>
+<div class="app-grid">
 
-  <!-- Oda Bilgisi ve Link Kopyalama -->
-  <div class="room-bar">
-    <span>Oda Kodu: <strong id="odaKoduGoster">...</strong></span>
-    <div>
-      <button class="sec" onclick="yeniOdaKur()">Yeni Oda</button>
-      <button onclick="linkKopyala()">Davet Et</button>
+  <!-- 1. SOL SÜTUN: PLAYLIST / SIRADAKİ ŞARKILAR -->
+  <div class="panel">
+    <div class="panel-title">🎵 Playlist / Sıradaki Şarkı</div>
+    <div class="add-song-box">
+      <input type="text" id="ytLinkInput" placeholder="YouTube / YT Music linki...">
+      <button onclick="sirayaEkle()">+ Sıraya Ekle</button>
+    </div>
+    <div class="queue-list" id="kuyrukListesi">
+      <div style="color:#666; font-size:12px; text-align:center; margin-top:20px;">Kuyruk şu an boş.</div>
     </div>
   </div>
 
-  <!-- YouTube Oynatıcı -->
-  <div id="player-wrapper">
-    <div id="player"></div>
+  <!-- 2. ORTA SÜTUN: AKTİF ŞARKI, VİDEO, DİKEY SES, KONTROLLER -->
+  <div class="panel">
+    <div class="now-playing-bar" id="aktifSarkiAdi">Aktif Çalan Şarkı Yükleniyor...</div>
+
+    <div class="stage-row">
+      <div class="video-box">
+        <div id="player"></div>
+      </div>
+
+      <!-- Dikey Ses Çubuğu -->
+      <div class="volume-column">
+        <span style="font-size:14px;">🔊</span>
+        <div class="volume-slider-wrap">
+          <input type="range" class="vertical-vol" id="sesCubugu" min="0" max="100" value="80" oninput="sesAyarla(this.value)">
+        </div>
+        <span id="sesYuzde" style="font-size:10px; color:#aaa;">80%</span>
+      </div>
+    </div>
+
+    <!-- İlerletme Çubuğu -->
+    <div class="progress-section">
+      <div class="time-row">
+        <span id="gecenSure">0:00</span>
+        <span id="toplamSure">0:00</span>
+      </div>
+      <input type="range" class="seek-bar" id="ilerlemeCubugu" min="0" max="100" value="0" onchange="sarkiyiSar(this.value)">
+    </div>
+
+    <!-- Kontrol Butonları -->
+    <div class="player-controls">
+      <button class="sec" id="karisikBtn" onclick="karisikDegistir()">🔀 Karışık: Kapalı</button>
+      <button class="sec" onclick="oncekiSarki()">⏮ Geri</button>
+      <button class="play-main" id="playPauseBtn" onclick="oynatDurdur()">⏸ Durdur</button>
+      <button class="sec" onclick="siradakiSarki()">⏭ İleri</button>
+      <button class="sec" onclick="senkronizeEt()">🔄 Eşitle</button>
+    </div>
   </div>
 
-  <!-- Kontroller -->
-  <div class="controls">
-    <button onclick="durumGuncelle('playing')">▶ Çal</button>
-    <button class="sec" onclick="durumGuncelle('paused')">⏸ Durdur</button>
-    <button class="sec" onclick="siradakiSarki()">⏭ Sıradaki</button>
-    <button class="sec" onclick="senkronizeEt()">🔄 Eşitle</button>
+  <!-- 3. SAĞ SÜTUN: ODA KONTROLLERİ & CANLI CHAT -->
+  <div class="panel">
+    <div class="room-controls">
+      <button class="sec" onclick="odayaKatilSor()">Odaya Katıl</button>
+      <button class="sec" onclick="yeniOdaKur()">Oda Oluştur</button>
+      <button onclick="davetGonder()">Davet Gönder</button>
+    </div>
+
+    <div class="room-code-display">
+      <span>Oda Kodu: <strong id="odaKoduYazi" style="color:var(--accent); font-size:14px;">----</strong></span>
+      <span id="kullaniciAdiGoster" style="cursor:pointer; text-decoration:underline; color:#aaa;" onclick="isimDegistir()">İsim Değiştir</span>
+    </div>
+
+    <!-- Chat Mesaj Alanı -->
+    <div class="chat-box" id="chatKutusu">
+      <div style="color:#666; font-size:12px; text-align:center;">Oda sohbetine hoş geldiniz!</div>
+    </div>
+
+    <!-- Hızlı Emoji Seçici -->
+    <div class="emoji-bar" id="emojiBar">
+      <span onclick="emojiEkle('🔥')">🔥</span>
+      <span onclick="emojiEkle('🎧')">🎧</span>
+      <span onclick="emojiEkle('😂')">😂</span>
+      <span onclick="emojiEkle('❤️')">❤️</span>
+      <span onclick="emojiEkle('🫡')">🫡</span>
+      <span onclick="emojiEkle('🎶')">🎶</span>
+      <span onclick="emojiEkle('👏')">👏</span>
+      <span onclick="emojiEkle('💀')">💀</span>
+    </div>
+
+    <!-- Mesaj Yazma + Gönder + Emoji -->
+    <div class="chat-input-row">
+      <input type="text" id="chatInput" placeholder="Mesaj yaz..." onkeypress="if(event.key==='Enter') mesajGonder()">
+      <button class="sec" onclick="emojiAcKapat()">😀</button>
+      <button onclick="mesajGonder()">Gönder</button>
+    </div>
   </div>
 
-  <!-- Ortak Sıraya Şarkı Ekleme -->
-  <div class="input-group">
-    <input type="text" id="ytLink" placeholder="YouTube / YT Music linki yapıştır...">
-    <button onclick="sirayaEkle()">Ekle</button>
-  </div>
+</div>
 
-  <!-- Ortak Çalma Listesi -->
-  <div style="font-size: 13px; color: #aaa; margin-bottom: 5px;">Ortak Şarkı Kuyruğu:</div>
-  <div class="queue-box" id="kuyrukListesi">
-    <div style="color:#666; text-align:center;">Kuyruk boş, yukarıdan şarkı ekle.</div>
-  </div>
-
-  <div id="log">Bağlanıyor...</div>
+<!-- ALT BİLGİ VE İMZA -->
+<div class="footer-bar">
+  <span id="durumBilgisi">Odaya bağlanılıyor...</span>
+  <div class="signature">by görkem & by mustafa</div>
 </div>
 
 <script>
-  // 1. BURAYA KENDİ FIREBASE REALTIME DATABASE LİNKİNİ YAPIŞTIR!
+  // =========================================================================
+  // BURAYA KENDİ FIREBASE REALTIME DATABASE LİNKİNİ YAPIŞTIR!
+  // =========================================================================
   const firebaseConfig = {
     databaseURL: "https://listen-to-me-bc5e2-default-rtdb.firebaseio.com"
   };
@@ -78,133 +366,185 @@
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
 
-  // URL'den oda kodunu al veya otomatik 4 haneli yeni oda oluştur
+  // Kullanıcı Adı Yönetimi
+  let kullaniciAdi = localStorage.getItem('jam_nick') || ('Misafir_' + Math.floor(100 + Math.random() * 899));
+  document.getElementById('kullaniciAdiGoster').innerText = "👤 " + kullaniciAdi;
+
+  function isimDegistir() {
+    const yeni = prompt("Sohbette görünecek adınız:", kullaniciAdi);
+    if (yeni && yeni.trim()) {
+      kullaniciAdi = yeni.trim();
+      localStorage.setItem('jam_nick', kullaniciAdi);
+      document.getElementById('kullaniciAdiGoster').innerText = "👤 " + kullaniciAdi;
+    }
+  }
+
+  // Oda Kodu Yönetimi
   const urlParams = new URLSearchParams(window.location.search);
   let odaId = urlParams.get('oda');
   if (!odaId) {
     odaId = Math.floor(1000 + Math.random() * 9000).toString();
     window.history.replaceState({}, '', '?oda=' + odaId);
   }
-  document.getElementById('odaKoduGoster').innerText = odaId;
+  document.getElementById('odaKoduYazi').innerText = odaId;
 
   const odaRef = db.ref('odalar/' + odaId);
   let player;
   let aktifVideoId = 'kJQP7kiw5Fk';
   let uzaktanGuncelleme = false;
+  let karisikMod = false;
+  let gecmisSarkilar = [];
 
-  // YouTube API Yükle
+  // YouTube IFrame API Yükleme
   var tag = document.createElement('script');
   tag.src = "https://www.youtube.com/iframe_api";
   document.head.appendChild(tag);
 
   function onYouTubeIframeAPIReady() {
     player = new YT.Player('player', {
-      height: '180',
-      width: '360',
       videoId: aktifVideoId,
-      playerVars: { 'playsinline': 1, 'rel': 0 },
+      playerVars: { 'playsinline': 1, 'rel': 0, 'controls': 0 },
       events: {
-        'onReady': veritabaniniDinle,
+        'onReady': () => {
+          player.setVolume(80);
+          veritabaniniDinle();
+          setInterval(ilerlemeGuncelle, 1000);
+        },
         'onStateChange': onPlayerStateChange
       }
     });
   }
 
-  // Veritabanındaki değişiklikleri anlık dinle
+  // Firebase Veritabanı Senkronizasyonu
   function veritabaniniDinle() {
-    document.getElementById('log').innerText = "Odaya bağlanıldı! Arkadaşını davet edebilirsin.";
-    
+    document.getElementById('durumBilgisi').innerText = "Oda #" + odaId + " aktif ve senkronize.";
+
     odaRef.on('value', (snapshot) => {
       const data = snapshot.val();
       if (!data) {
-        // Oda ilk kez açılıyorsa varsayılan veriyi yaz
         odaRef.set({
           videoId: aktifVideoId,
+          baslik: "Varsayılan Parça",
           durum: 'paused',
           zaman: 0,
           guncellemeZamani: Date.now(),
-          kuyruk: []
+          kuyruk: [],
+          chat: []
         });
         return;
       }
 
       uzaktanGuncelleme = true;
 
-      // Şarkı değiştiyse yeni şarkıyı yükle
+      // Şarkı değiştiyse yükle
       if (data.videoId && data.videoId !== aktifVideoId) {
+        gecmisSarkilar.push(aktifVideoId);
         aktifVideoId = data.videoId;
         player.loadVideoById(aktifVideoId, data.zaman || 0);
       }
 
-      // Saniye farkı 2 saniyeden fazlaysa senkronize et
+      // Aktif şarkı adını güncelle
+      setTimeout(() => {
+        if (player && player.getVideoData && player.getVideoData().title) {
+          document.getElementById('aktifSarkiAdi').innerText = "🎶 " + player.getVideoData().title;
+        }
+      }, 1000);
+
+      // Süre senkronizasyonu (2.5 sn tolerans)
       const gecenSure = data.durum === 'playing' ? (Date.now() - data.guncellemeZamani) / 1000 : 0;
       const hedefZaman = (data.zaman || 0) + gecenSure;
-      if (Math.abs(player.getCurrentTime() - hedefZaman) > 2.5) {
+      if (player && player.getCurrentTime && Math.abs(player.getCurrentTime() - hedefZaman) > 2.5) {
         player.seekTo(hedefZaman, true);
       }
 
-      // Oynatma / Durdurma durumunu eşitle
-      if (data.durum === 'playing' && player.getPlayerState() !== 1) {
-        player.playVideo();
-      } else if (data.durum === 'paused' && player.getPlayerState() === 1) {
-        player.pauseVideo();
+      // Play / Pause Durumu
+      const btn = document.getElementById('playPauseBtn');
+      if (data.durum === 'playing') {
+        if (player.getPlayerState() !== 1) player.playVideo();
+        btn.innerText = "⏸ Durdur";
+      } else {
+        if (player.getPlayerState() === 1) player.pauseVideo();
+        btn.innerText = "▶ Oynat";
       }
 
-      // Ortak kuyruğu ekrana çiz
-      kuyruguCiz(data.kuyruk || []);
+      // Kuyruğu ve Chat'i Çiz
+      kuyruguCiz(data.kuyruk || {});
+      chatiCiz(data.chat || {});
 
       setTimeout(() => { uzaktanGuncelleme = false; }, 500);
     });
   }
 
-  // Kullanıcı oynatıcı üzerinden direkt durdurup başlatırsa odaya bildir
   function onPlayerStateChange(event) {
     if (uzaktanGuncelleme) return;
-    if (event.data === 1) durumGuncelle('playing');
-    if (event.data === 2) durumGuncelle('paused');
-    if (event.data === 0) siradakiSarki(); // Şarkı bitince sıradakine geç
+    if (event.data === 0) siradakiSarki(); // Şarkı bitince otomatik sonrakine geç
   }
 
-  function durumGuncelle(yeniDurum) {
+  // Oynat / Durdur
+  function oynatDurdur() {
     if (!player) return;
+    const suAnCaliyor = player.getPlayerState() === 1;
     odaRef.update({
-      durum: yeniDurum,
+      durum: suAnCaliyor ? 'paused' : 'playing',
       zaman: player.getCurrentTime(),
       guncellemeZamani: Date.now()
     });
   }
 
-  function senkronizeEt() {
-    odaRef.once('value', (snap) => {
-      const data = snap.val();
-      if (!data) return;
-      const gecen = data.durum === 'playing' ? (Date.now() - data.guncellemeZamani) / 1000 : 0;
-      player.seekTo((data.zaman || 0) + gecen, true);
-      if (data.durum === 'playing') player.playVideo();
-      document.getElementById('log').innerText = "Oda ile senkronize edildi!";
+  // İlerleme Çubuğu ve Süre Formatı
+  function sureFormatla(sn) {
+    if (!sn || isNaN(sn)) return "0:00";
+    const dk = Math.floor(sn / 60);
+    const saniye = Math.floor(sn % 60);
+    return dk + ":" + (saniye < 10 ? "0" : "") + saniye;
+  }
+
+  function ilerlemeGuncelle() {
+    if (!player || !player.getCurrentTime) return;
+    const mevcut = player.getCurrentTime();
+    const toplam = player.getDuration();
+    if (toplam > 0) {
+      document.getElementById('gecenSure').innerText = sureFormatla(mevcut);
+      document.getElementById('toplamSure').innerText = sureFormatla(toplam);
+      document.getElementById('ilerlemeCubugu').value = (mevcut / toplam) * 100;
+    }
+  }
+
+  function sarkiyiSar(yuzde) {
+    if (!player || !player.getDuration) return;
+    const yeniSaniye = (yuzde / 100) * player.getDuration();
+    player.seekTo(yeniSaniye, true);
+    odaRef.update({
+      zaman: yeniSaniye,
+      guncellemeZamani: Date.now()
     });
   }
 
-  function linktenIdAl(girdi) {
-    if (girdi.includes('v=')) return girdi.split('v=')[1].split('&')[0];
-    if (girdi.includes('youtu.be/')) return girdi.split('youtu.be/')[1].split('?')[0];
-    return girdi;
+  // Dikey Ses Kontrolü (Yerel)
+  function sesAyarla(deger) {
+    if (player && player.setVolume) player.setVolume(deger);
+    document.getElementById('sesYuzde').innerText = deger + "%";
   }
 
-  function sirayaEkle() {
-    const input = document.getElementById('ytLink');
-    const videoId = linktenIdAl(input.value.trim());
-    if (videoId.length !== 11) {
-      alert("Geçerli bir YouTube veya YouTube Music linki gir!");
+  // Karışık Çal, İleri, Geri, Eşitle
+  function karisikDegistir() {
+    karisikMod = !karisikMod;
+    const btn = document.getElementById('karisikBtn');
+    btn.innerText = karisikMod ? "🔀 Karışık: Açık" : "🔀 Karışık: Kapalı";
+    btn.classList.toggle('active-btn', karisikMod);
+  }
+
+  function oncekiSarki() {
+    if (gecmisSarkilar.length === 0) {
+      sarkiyiSar(0);
       return;
     }
-
-    odaRef.once('value', (snap) => {
-      const data = snap.val() || {};
-      const mevcutKuyruk = data.kuyruk ? Object.values(data.kuyruk) : [];
-      mevcutKuyruk.push({ id: videoId, eklenme: Date.now() });
-      odaRef.update({ kuyruk: mevcutKuyruk });
-      input.value = "";
+    const oncekiId = gecmisSarkilar.pop();
+    odaRef.update({
+      videoId: oncekiId,
+      durum: 'playing',
+      zaman: 0,
+      guncellemeZamani: Date.now()
     });
   }
 
@@ -215,7 +555,12 @@
       const kuyruk = Object.values(data.kuyruk);
       if (kuyruk.length === 0) return;
 
-      const sonraki = kuyruk.shift(); // İlk şarkıyı al ve listeden çıkar
+      let secilenIndex = 0;
+      if (karisikMod) {
+        secilenIndex = Math.floor(Math.random() * kuyruk.length);
+      }
+      const sonraki = kuyruk.splice(secilenIndex, 1)[0];
+
       odaRef.update({
         videoId: sonraki.id,
         durum: 'playing',
@@ -226,38 +571,138 @@
     });
   }
 
+  function senkronizeEt() {
+    odaRef.once('value', (snap) => {
+      const data = snap.val();
+      if (!data) return;
+      const gecen = data.durum === 'playing' ? (Date.now() - data.guncellemeZamani) / 1000 : 0;
+      player.seekTo((data.zaman || 0) + gecen, true);
+      if (data.durum === 'playing') player.playVideo();
+      document.getElementById('durumBilgisi').innerText = "Oda ile tam senkronize edildi!";
+    });
+  }
+
+  // Linkten ID Ayıklama ve Şarkı Başlığı Çekme (noembed)
+  function linktenIdAl(girdi) {
+    if (girdi.includes('v=')) return girdi.split('v=')[1].split('&')[0];
+    if (girdi.includes('youtu.be/')) return girdi.split('youtu.be/')[1].split('?')[0];
+    return girdi;
+  }
+
+  async function sirayaEkle() {
+    const input = document.getElementById('ytLinkInput');
+    const videoId = linktenIdAl(input.value.trim());
+    if (videoId.length !== 11) {
+      alert("Lütfen geçerli bir YouTube veya YouTube Music linki girin.");
+      return;
+    }
+
+    input.value = "";
+    let sarkiBasligi = "Parça (" + videoId + ")";
+    try {
+      const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`);
+      const json = await res.json();
+      if (json.title) sarkiBasligi = json.title;
+    } catch (e) {}
+
+    odaRef.once('value', (snap) => {
+      const data = snap.val() || {};
+      const kuyruk = data.kuyruk ? Object.values(data.kuyruk) : [];
+      kuyruk.push({ id: videoId, baslik: sarkiBasligi, ekleyen: kullaniciAdi });
+      odaRef.update({ kuyruk: kuyruk });
+    });
+  }
+
   function kuyruguCiz(kuyrukObj) {
     const liste = document.getElementById('kuyrukListesi');
     const dizi = Object.values(kuyrukObj);
     if (dizi.length === 0) {
-      liste.innerHTML = '<div style="color:#666; text-align:center;">Kuyruk boş, yukarıdan şarkı ekle.</div>';
+      liste.innerHTML = '<div style="color:#666; font-size:12px; text-align:center; margin-top:20px;">Kuyruk şu an boş.</div>';
       return;
     }
-    liste.innerHTML = dizi.map((item, i) => `
+    liste.innerHTML = dizi.map((item, idx) => `
       <div class="queue-item">
-        <span>${i + 1}. Parça (ID: ${item.id})</span>
-        <button class="sec" style="padding:4px 10px; font-size:11px;" onclick="direktCal('${item.id}')">Şimdi Çal</button>
+        <div class="queue-item-title" title="${item.baslik}">
+          <strong>${idx + 1}.</strong> ${item.baslik}
+        </div>
+        <button class="sec" style="padding:4px 8px; font-size:11px;" onclick="direktCal('${item.id}', ${idx})">Çal</button>
       </div>
     `).join('');
   }
 
-  function direktCal(id) {
-    odaRef.update({
-      videoId: id,
-      durum: 'playing',
-      zaman: 0,
-      guncellemeZamani: Date.now()
+  function direktCal(id, index) {
+    odaRef.once('value', (snap) => {
+      const data = snap.val() || {};
+      const kuyruk = data.kuyruk ? Object.values(data.kuyruk) : [];
+      kuyruk.splice(index, 1);
+      odaRef.update({
+        videoId: id,
+        durum: 'playing',
+        zaman: 0,
+        guncellemeZamani: Date.now(),
+        kuyruk: kuyruk
+      });
     });
   }
 
-  function linkKopyala() {
-    navigator.clipboard.writeText(window.location.href);
-    document.getElementById('log').innerText = "Davet linki kopyalandı! Arkadaşına gönder.";
+  // Oda Katıl / Oluştur / Davet
+  function odayaKatilSor() {
+    const kod = prompt("Katılmak istediğiniz 4 haneli Oda Kodunu girin:");
+    if (kod && kod.trim()) {
+      window.location.href = '?oda=' + kod.trim();
+    }
   }
 
   function yeniOdaKur() {
     const yeniKod = Math.floor(1000 + Math.random() * 9000).toString();
     window.location.href = '?oda=' + yeniKod;
+  }
+
+  function davetGonder() {
+    navigator.clipboard.writeText(window.location.href);
+    document.getElementById('durumBilgisi').innerText = "Davet linki panoya kopyalandı! Arkadaşına gönder.";
+    alert("Davet linki kopyalandı:\n" + window.location.href);
+  }
+
+  // Canlı Chat ve Emoji Fonksiyonları
+  function emojiAcKapat() {
+    const bar = document.getElementById('emojiBar');
+    bar.style.display = bar.style.display === 'flex' ? 'none' : 'flex';
+  }
+
+  function emojiEkle(emoji) {
+    const input = document.getElementById('chatInput');
+    input.value += emoji;
+    input.focus();
+  }
+
+  function mesajGonder() {
+    const input = document.getElementById('chatInput');
+    const metin = input.value.trim();
+    if (!metin) return;
+
+    input.value = "";
+    document.getElementById('emojiBar').style.display = 'none';
+
+    db.ref('odalar/' + odaId + '/chat').push({
+      gonderen: kullaniciAdi,
+      mesaj: metin,
+      zaman: Date.now()
+    });
+  }
+
+  function chatiCiz(chatObj) {
+    const kutu = document.getElementById('chatKutusu');
+    const mesajlar = Object.values(chatObj);
+    if (mesajlar.length === 0) return;
+
+    kutu.innerHTML = mesajlar.slice(-40).map(m => `
+      <div class="chat-msg">
+        <strong>${m.gonderen}</strong>
+        <span>${m.mesaj}</span>
+      </div>
+    `).join('');
+    kutu.scrollTop = kutu.scrollHeight;
   }
 </script>
 </body>
